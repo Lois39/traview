@@ -1,0 +1,1522 @@
+// Traview — multi-tenant travel agency management platform
+// Every agency-owned model carries `agencyId`. Services must always scope by it.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum AgencyStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum PlatformRole {
+  SUPER_ADMIN
+  SUPPORT
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  DEACTIVATED
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  GRACE
+  CANCELLED
+  EXPIRED
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum CustomerType {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum ServiceType {
+  FLIGHT
+  VISA
+  TOUR
+  OTHER
+}
+
+enum EnquirySource {
+  WHATSAPP
+  INSTAGRAM
+  FACEBOOK
+  PHONE
+  REFERRAL
+  WALK_IN
+  EMAIL
+  WEBSITE
+  OTHER
+}
+
+enum EnquiryStage {
+  NEW
+  CONTACTED
+  REQUIREMENTS_COLLECTED
+  QUOTATION_IN_PREPARATION
+  QUOTATION_SENT
+  FOLLOW_UP_REQUIRED
+  CONVERTED
+  LOST
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum BookingLifecycle {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  NOT_INVOICED
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum SupplierStatus {
+  NOT_REQUIRED
+  AWAITING_SUPPLIER
+  CONFIRMED
+  PARTIALLY_PAID
+  PAID
+}
+
+enum DocumentationStatus {
+  NOT_REQUIRED
+  MISSING
+  INCOMPLETE
+  COMPLETE
+}
+
+enum CommunicationStatus {
+  NONE
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum HealthState {
+  HEALTHY
+  ATTENTION
+  AT_RISK
+  BLOCKED
+}
+
+enum TravellerType {
+  ADULT
+  CHILD
+  INFANT
+}
+
+enum TicketStatus {
+  NOT_ISSUED
+  ISSUED
+  VOIDED
+  REFUNDED
+}
+
+enum ConfirmationStatus {
+  PENDING
+  ON_HOLD
+  CONFIRMED
+  CANCELLED
+}
+
+enum TripType {
+  ONE_WAY
+  RETURN
+  MULTI_CITY
+}
+
+enum VisaDecision {
+  PENDING
+  APPROVED
+  REFUSED
+  WITHDRAWN
+}
+
+enum ChecklistItemStatus {
+  PENDING
+  REQUESTED
+  RECEIVED
+  VERIFIED
+  REJECTED
+  WAIVED
+}
+
+enum TourPackageStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  COMPLETED
+}
+
+enum SupplierType {
+  AIRLINE
+  CONSOLIDATOR
+  HOTEL
+  TOUR_OPERATOR
+  VISA_SERVICE
+  TRANSPORT
+  INSURANCE
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+  POS
+  CARD_ONLINE
+  CHEQUE
+  OTHER
+}
+
+enum RecordStatus {
+  POSTED
+  REVERSED
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum CostStatus {
+  ESTIMATED
+  CONFIRMED
+  VOID
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  AWAITING_APPROVAL
+  DONE
+  CANCELLED
+}
+
+enum Channel {
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum IssueSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IssueCategory {
+  OPERATIONAL
+  REVENUE
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  SNOOZED
+  RESOLVED
+  AUTO_RESOLVED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// ─────────────────────── Tenancy, identity, access ───────────────────────
+
+model Agency {
+  id                  String       @id @default(uuid())
+  name                String
+  slug                String       @unique
+  email               String?
+  phone               String?
+  website             String?
+  address             String?
+  city                String?
+  state               String?
+  country             String       @default("NG")
+  registrationNumber  String?
+  logoKey             String?
+  brandColor          String       @default("#0f766e")
+  reportingCurrency   String       @default("NGN")
+  supportedCurrencies String[]     @default(["NGN", "USD", "GBP", "EUR"])
+  timezone            String       @default("Africa/Lagos")
+  locale              String       @default("en-NG")
+  status              AgencyStatus @default(ACTIVE)
+  onboardingCompleted Boolean      @default(false)
+  // numbering formats, invoice terms, payment instructions, notification prefs, workflow labels
+  settings            Json         @default("{}")
+  // encrypted agency-owned payment provider credentials (agency receives its own funds)
+  paymentProviderConfig String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  branches       Branch[]
+  memberships    Membership[]
+  roles          Role[]
+  invitations    Invitation[]
+  subscription   Subscription?
+  customers      Customer[]
+  bookings       Booking[]
+  issues         Issue[]
+  auditLogs      AuditLog[]
+  supportGrants  SupportAccessGrant[]
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  agencyId  String
+  name      String
+  city      String?
+  address   String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  memberships Membership[]
+  bookings    Booking[]
+
+  @@index([agencyId])
+}
+
+model User {
+  id              String        @id @default(uuid())
+  email           String        @unique
+  passwordHash    String
+  firstName       String
+  lastName        String
+  phone           String?
+  emailVerifiedAt DateTime?
+  platformRole    PlatformRole?
+  lastLoginAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  authTokens    AuthToken[]
+}
+
+model Membership {
+  id        String           @id @default(uuid())
+  agencyId  String
+  userId    String
+  roleId    String
+  branchId  String?
+  jobTitle  String?
+  status    MembershipStatus @default(ACTIVE)
+  joinedAt  DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  agency Agency  @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@unique([agencyId, userId])
+  @@index([userId])
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  agencyId    String
+  key         String
+  name        String
+  description String?
+  permissions String[]
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agency      Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  invitations Invitation[]
+
+  @@unique([agencyId, key])
+}
+
+model Invitation {
+  id          String    @id @default(uuid())
+  agencyId    String
+  email       String
+  firstName   String?
+  lastName    String?
+  roleId      String
+  branchId    String?
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  invitedById String
+  createdAt   DateTime  @default(now())
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@index([agencyId])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String
+  familyId     String
+  tokenHash    String    @unique
+  agencyId     String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model AuthToken {
+  id        String        @id @default(uuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Owner-authorised, time-boxed, audited support access for platform staff.
+model SupportAccessGrant {
+  id          String    @id @default(uuid())
+  agencyId    String
+  grantedById String
+  adminUserId String?
+  reason      String
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId])
+}
+
+// ───────────────────────────── SaaS billing ─────────────────────────────
+
+model Plan {
+  id           String   @id @default(uuid())
+  code         String   @unique
+  name         String
+  description  String?
+  currency     String   @default("NGN")
+  priceMonthly Decimal  @db.Decimal(18, 2)
+  priceAnnual  Decimal  @db.Decimal(18, 2)
+  // { maxUsers, maxBranches, storageMb, ... }
+  limits       Json     @default("{}")
+  features     String[]
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String             @id @default(uuid())
+  agencyId           String             @unique
+  planId             String
+  status             SubscriptionStatus @default(TRIALING)
+  interval           BillingInterval    @default(MONTHLY)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  graceEndsAt        DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  providerCustomerId String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  agency   Agency                @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  plan     Plan                  @relation(fields: [planId], references: [id])
+  payments SubscriptionPayment[]
+}
+
+model SubscriptionPayment {
+  id             String          @id @default(uuid())
+  agencyId       String
+  subscriptionId String
+  planId         String
+  interval       BillingInterval
+  amount         Decimal         @db.Decimal(18, 2)
+  currency       String
+  provider       String
+  reference      String          @unique
+  status         String          @default("PENDING") // PENDING | SUCCESS | FAILED
+  paidAt         DateTime?
+  failureReason  String?
+  raw            Json?
+  createdAt      DateTime        @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId])
+}
+
+/// Idempotency for inbound provider webhooks.
+model WebhookEvent {
+  id          String    @id @default(uuid())
+  provider    String
+  eventKey    String
+  type        String
+  payload     Json
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventKey])
+}
+
+/// Per-agency sequential numbering (booking refs, invoice numbers ...)
+model Counter {
+  agencyId String
+  key      String
+  value    Int    @default(0)
+
+  @@id([agencyId, key])
+}
+
+// ───────────────────────────── CRM ─────────────────────────────
+
+model Customer {
+  id                    String       @id @default(uuid())
+  agencyId              String
+  type                  CustomerType @default(INDIVIDUAL)
+  title                 String?
+  firstName             String
+  lastName              String
+  companyName           String?
+  email                 String?
+  phone                 String?
+  altPhone              String?
+  nationality           String?
+  dateOfBirth           DateTime?
+  gender                String?
+  passportNumber        String?
+  passportExpiry        DateTime?
+  passportCountry       String?
+  address               String?
+  city                  String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  source                EnquirySource?
+  tags                  String[]
+  notes                 String?
+  assignedToId          String?
+  createdById           String?
+  archivedAt            DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  agency       Agency                @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  interactions CustomerInteraction[]
+  enquiries    Enquiry[]
+  quotations   Quotation[]
+  trips        Trip[]
+  bookings     Booking[]
+  invoices     Invoice[]
+  payments     Payment[]
+  documents    Document[]
+
+  @@index([agencyId, lastName])
+  @@index([agencyId, email])
+  @@index([agencyId, phone])
+  @@index([agencyId, passportNumber])
+}
+
+model CustomerInteraction {
+  id          String   @id @default(uuid())
+  agencyId    String
+  customerId  String
+  type        String   @default("NOTE") // NOTE | CALL | MEETING | WHATSAPP | EMAIL | SMS
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, customerId])
+}
+
+model Enquiry {
+  id            String        @id @default(uuid())
+  agencyId      String
+  reference     String
+  customerId    String
+  serviceType   ServiceType
+  source        EnquirySource @default(OTHER)
+  stage         EnquiryStage  @default(NEW)
+  title         String
+  requirements  String?
+  destination   String?
+  travelDate    DateTime?
+  returnDate    DateTime?
+  travellers    Int?
+  budgetAmount  Decimal?      @db.Decimal(18, 2)
+  budgetCurrency String?
+  assignedToId  String?
+  followUpAt    DateTime?
+  lostReason    String?
+  tripId        String?
+  createdById   String?
+  stageChangedAt DateTime     @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  quotations Quotation[]
+  bookings   Booking[]
+
+  @@unique([agencyId, reference])
+  @@index([agencyId, stage])
+}
+
+model Quotation {
+  id           String          @id @default(uuid())
+  agencyId     String
+  number       String
+  customerId   String
+  enquiryId    String?
+  tripId       String?
+  status       QuotationStatus @default(DRAFT)
+  currency     String
+  validUntil   DateTime?
+  title        String?
+  notes        String?
+  terms        String?
+  subtotal     Decimal         @db.Decimal(18, 2) @default(0)
+  discount     Decimal         @db.Decimal(18, 2) @default(0)
+  taxTotal     Decimal         @db.Decimal(18, 2) @default(0)
+  total        Decimal         @db.Decimal(18, 2) @default(0)
+  estimatedCost Decimal        @db.Decimal(18, 2) @default(0)
+  sentAt       DateTime?
+  respondedAt  DateTime?
+  rejectionReason String?
+  createdById  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  customer Customer        @relation(fields: [customerId], references: [id])
+  enquiry  Enquiry?        @relation(fields: [enquiryId], references: [id])
+  items    QuotationItem[]
+  bookings Booking[]
+
+  @@unique([agencyId, number])
+  @@index([agencyId, status])
+}
+
+model QuotationItem {
+  id            String      @id @default(uuid())
+  quotationId   String
+  serviceType   ServiceType
+  description   String
+  quantity      Int         @default(1)
+  unitPrice     Decimal     @db.Decimal(18, 2)
+  unitCost      Decimal?    @db.Decimal(18, 2)
+  supplierId    String?
+  details       Json        @default("{}")
+  sortOrder     Int         @default(0)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────── Unified booking engine ───────────────────────
+
+/// Trip / Travel Case — groups related service bookings for one journey.
+model Trip {
+  id          String    @id @default(uuid())
+  agencyId    String
+  reference   String
+  customerId  String
+  name        String
+  destination String?
+  startDate   DateTime?
+  endDate     DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+
+  customer Customer  @relation(fields: [customerId], references: [id])
+  bookings Booking[]
+
+  @@unique([agencyId, reference])
+}
+
+model Booking {
+  id            String      @id @default(uuid())
+  agencyId      String
+  reference     String
+  customerId    String
+  tripId        String?
+  enquiryId     String?
+  quotationId   String?
+  branchId      String?
+  serviceType   ServiceType
+  title         String
+  assignedToId  String?
+  currency      String
+  fxRate        Decimal     @db.Decimal(18, 8) @default(1) // booking currency -> reporting currency
+  sellingPrice  Decimal     @db.Decimal(18, 2) @default(0)
+  estimatedCost Decimal     @db.Decimal(18, 2) @default(0)
+  noSupplierCost Boolean    @default(false) // agency states this service has no supplier cost (e.g. pure consultancy)
+  startDate     DateTime?   // departure / service start
+  endDate       DateTime?
+  deadline      DateTime?   // key operational deadline (ticketing / submission)
+  notes         String?
+
+  // Separate status dimensions — never collapsed into one giant status.
+  lifecycleStatus     BookingLifecycle    @default(ACTIVE)
+  serviceStatus       String              // service-specific workflow stage key
+  paymentStatus       PaymentStatus       @default(NOT_INVOICED)
+  supplierStatus      SupplierStatus      @default(AWAITING_SUPPLIER)
+  documentationStatus DocumentationStatus @default(NOT_REQUIRED)
+  communicationStatus CommunicationStatus @default(NONE)
+
+  healthState       HealthState @default(HEALTHY)
+  healthScore       Int         @default(0)
+  healthEvaluatedAt DateTime?
+
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  financialClosedAt  DateTime?
+  financialClosedById String?
+  closureOverride    Json?
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agency     Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  customer   Customer     @relation(fields: [customerId], references: [id])
+  trip       Trip?        @relation(fields: [tripId], references: [id])
+  enquiry    Enquiry?     @relation(fields: [enquiryId], references: [id])
+  quotation  Quotation?   @relation(fields: [quotationId], references: [id])
+  branch     Branch?      @relation(fields: [branchId], references: [id])
+  items      BookingItem[]
+  travellers Traveller[]
+  flight     FlightDetails?
+  segments   FlightSegment[]
+  visa       VisaApplication?
+  checklist  VisaChecklistItem[]
+  tour       TourDetails?
+  events     BookingEvent[]
+  invoices   Invoice[]
+  supplierBills SupplierBill[]
+  expenses   Expense[]
+  refunds    Refund[]
+  issues     Issue[]
+  tasks      Task[]
+  documents  Document[]
+  communications Communication[]
+
+  @@unique([agencyId, reference])
+  @@index([agencyId, serviceType, lifecycleStatus])
+  @@index([agencyId, healthState])
+  @@index([agencyId, startDate])
+  @@index([agencyId, assignedToId])
+}
+
+/// Chargeable components of a booking (selling side).
+model BookingItem {
+  id            String   @id @default(uuid())
+  agencyId      String
+  bookingId     String
+  description   String
+  quantity      Int      @default(1)
+  unitPrice     Decimal  @db.Decimal(18, 2)
+  estimatedUnitCost Decimal? @db.Decimal(18, 2)
+  supplierId    String?
+  sortOrder     Int      @default(0)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+/// Passengers (flights), applicants (visa) or participants (tours).
+model Traveller {
+  id             String        @id @default(uuid())
+  agencyId       String
+  bookingId      String
+  customerId     String?
+  type           TravellerType @default(ADULT)
+  title          String?
+  firstName      String
+  lastName       String
+  dateOfBirth    DateTime?
+  passportNumber String?
+  passportExpiry DateTime?
+  nationality    String?
+  ticketNumber   String?
+  isLead         Boolean       @default(false)
+  notes          String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+model FlightDetails {
+  bookingId          String             @id
+  agencyId           String
+  tripType           TripType           @default(RETURN)
+  airline            String?
+  travelClass        String?            @default("ECONOMY")
+  pnr                String?
+  supplierReference  String?
+  fareBasis          String?
+  baggage            String?
+  ticketingDeadline  DateTime?
+  confirmationStatus ConfirmationStatus @default(PENDING)
+  confirmedAt        DateTime?
+  ticketStatus       TicketStatus       @default(NOT_ISSUED)
+  issuedAt           DateTime?
+  changeNotes        String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, pnr])
+}
+
+model FlightSegment {
+  id           String    @id @default(uuid())
+  agencyId     String
+  bookingId    String
+  sortOrder    Int       @default(0)
+  origin       String
+  destination  String
+  departureAt  DateTime
+  arrivalAt    DateTime?
+  airline      String?
+  flightNumber String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+model VisaApplication {
+  bookingId           String       @id
+  agencyId            String
+  destinationCountry  String
+  visaCategory        String
+  purpose             String?
+  applicationRef      String?
+  intendedTravelDate  DateTime?
+  submissionDeadline  DateTime?
+  appointmentAt       DateTime?
+  appointmentLocation String?
+  submittedAt         DateTime?
+  biometricsAt        DateTime?
+  decision            VisaDecision @default(PENDING)
+  decisionAt          DateTime?
+  decisionNotes       String?
+  passportReturnedAt  DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, submissionDeadline])
+}
+
+model VisaChecklistItem {
+  id         String              @id @default(uuid())
+  agencyId   String
+  bookingId  String
+  name       String
+  required   Boolean             @default(true)
+  status     ChecklistItemStatus @default(PENDING)
+  documentId String?
+  notes      String?
+  sortOrder  Int                 @default(0)
+  updatedAt  DateTime            @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+/// Agency-configurable document requirements per destination / category.
+model VisaRequirementTemplate {
+  id          String   @id @default(uuid())
+  agencyId    String
+  country     String
+  category    String
+  items       Json     // [{ name, required }]
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([agencyId, country, category])
+}
+
+model TourPackage {
+  id             String            @id @default(uuid())
+  agencyId       String
+  code           String
+  name           String
+  description    String?
+  destination    String
+  durationDays   Int
+  startDate      DateTime?
+  endDate        DateTime?
+  capacity       Int?
+  currency       String
+  pricePerPerson Decimal           @db.Decimal(18, 2)
+  costPerPerson  Decimal?          @db.Decimal(18, 2)
+  accommodation  String?
+  inclusions     String[]
+  exclusions     String[]
+  itinerary      Json              @default("[]") // [{ day, title, description }]
+  status         TourPackageStatus @default(DRAFT)
+  coordinatorId  String?
+  supplierId     String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  bookings TourDetails[]
+
+  @@unique([agencyId, code])
+}
+
+model TourDetails {
+  bookingId       String    @id
+  agencyId        String
+  packageId       String?
+  destination     String?
+  departureDate   DateTime?
+  returnDate      DateTime?
+  participants    Int       @default(1)
+  accommodation   String?
+  roomType        String?
+  activities      String?
+  specialRequests String?
+  coordinatorId   String?
+  documentsShared Boolean   @default(false)
+
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  package TourPackage? @relation(fields: [packageId], references: [id])
+
+  @@index([agencyId, packageId])
+}
+
+/// User-facing booking timeline.
+model BookingEvent {
+  id        String   @id @default(uuid())
+  agencyId  String
+  bookingId String
+  type      String
+  message   String
+  data      Json?
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+}
+
+// ───────────────────────────── Finance ─────────────────────────────
+
+model Supplier {
+  id            String       @id @default(uuid())
+  agencyId      String
+  name          String
+  type          SupplierType @default(OTHER)
+  contactName   String?
+  email         String?
+  phone         String?
+  address       String?
+  bankDetails   String?
+  currency      String?
+  paymentTermsDays Int?
+  notes         String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  bills    SupplierBill[]
+  payments SupplierPayment[]
+
+  @@index([agencyId, name])
+}
+
+model Invoice {
+  id           String        @id @default(uuid())
+  agencyId     String
+  number       String
+  customerId   String
+  bookingId    String?
+  status       InvoiceStatus @default(DRAFT)
+  currency     String
+  fxRate       Decimal       @db.Decimal(18, 8) @default(1)
+  fxRateDate   DateTime?
+  issueDate    DateTime      @default(now())
+  dueDate      DateTime?
+  subtotal     Decimal       @db.Decimal(18, 2) @default(0)
+  discount     Decimal       @db.Decimal(18, 2) @default(0)
+  taxTotal     Decimal       @db.Decimal(18, 2) @default(0)
+  total        Decimal       @db.Decimal(18, 2) @default(0)
+  amountPaid   Decimal       @db.Decimal(18, 2) @default(0)
+  amountCredited Decimal     @db.Decimal(18, 2) @default(0)
+  balance      Decimal       @db.Decimal(18, 2) @default(0)
+  notes        String?
+  terms        String?
+  issuedAt     DateTime?
+  voidedAt     DateTime?
+  voidReason   String?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  customer    Customer            @relation(fields: [customerId], references: [id])
+  booking     Booking?            @relation(fields: [bookingId], references: [id])
+  lines       InvoiceLine[]
+  allocations PaymentAllocation[]
+  creditNotes CreditNote[]
+
+  @@unique([agencyId, number])
+  @@index([agencyId, status])
+  @@index([agencyId, customerId])
+  @@index([bookingId])
+}
+
+model InvoiceLine {
+  id          String  @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Decimal @db.Decimal(18, 2) @default(1)
+  unitPrice   Decimal @db.Decimal(18, 2)
+  taxRate     Decimal @db.Decimal(6, 3) @default(0)
+  amount      Decimal @db.Decimal(18, 2)
+  sortOrder   Int     @default(0)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id               String        @id @default(uuid())
+  agencyId         String
+  number           String        // receipt number
+  customerId       String
+  bookingId        String?       // optional hint for unallocated deposits
+  amount           Decimal       @db.Decimal(18, 2)
+  currency         String
+  fxRate           Decimal       @db.Decimal(18, 8) @default(1)
+  reportingAmount  Decimal       @db.Decimal(18, 2)
+  method           PaymentMethod
+  reference        String?
+  receivingAccount String?
+  receivedAt       DateTime
+  notes            String?
+  status           RecordStatus  @default(POSTED)
+  provider         String?       // "paystack" when received online
+  providerRef      String?
+  idempotencyKey   String?
+  evidenceDocumentId String?
+  recordedById     String?
+  reversedAt       DateTime?
+  reversedById     String?
+  reversalReason   String?
+  createdAt        DateTime      @default(now())
+
+  customer    Customer            @relation(fields: [customerId], references: [id])
+  allocations PaymentAllocation[]
+  refunds     Refund[]
+
+  @@unique([agencyId, number])
+  @@unique([agencyId, idempotencyKey])
+  @@unique([provider, providerRef])
+  @@index([agencyId, customerId])
+  @@index([agencyId, receivedAt])
+}
+
+/// Connects payments to invoices. A payment may cover several invoices and an
+/// invoice may be settled by several payments. Supports cross-currency.
+model PaymentAllocation {
+  id                String    @id @default(uuid())
+  agencyId          String
+  paymentId         String
+  invoiceId         String
+  amountApplied     Decimal   @db.Decimal(18, 2) // invoice currency
+  amountFromPayment Decimal   @db.Decimal(18, 2) // payment currency
+  rate              Decimal   @db.Decimal(18, 8) @default(1)
+  createdById       String?
+  createdAt         DateTime  @default(now())
+  reversedAt        DateTime?
+  reversedById      String?
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([paymentId])
+  @@index([invoiceId])
+}
+
+model CreditNote {
+  id          String   @id @default(uuid())
+  agencyId    String
+  number      String
+  invoiceId   String
+  customerId  String
+  amount      Decimal  @db.Decimal(18, 2)
+  currency    String
+  reason      String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@unique([agencyId, number])
+}
+
+model Refund {
+  id            String        @id @default(uuid())
+  agencyId      String
+  number        String
+  customerId    String
+  paymentId     String        // a refund must reference the original payment
+  bookingId     String?
+  amount        Decimal       @db.Decimal(18, 2)
+  currency      String
+  fxRate        Decimal       @db.Decimal(18, 8) @default(1)
+  reason        String
+  status        RefundStatus  @default(PENDING)
+  method        PaymentMethod?
+  reference     String?
+  requestedById String?
+  approvedById  String?
+  approvedAt    DateTime?
+  paidAt        DateTime?
+  rejectedReason String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  payment Payment  @relation(fields: [paymentId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@unique([agencyId, number])
+  @@index([agencyId, status])
+}
+
+/// A supplier cost. Distinguishes: cost recorded (ESTIMATED/CONFIRMED),
+/// bill received (billReceivedAt), and payments made (SupplierPayment).
+model SupplierBill {
+  id              String     @id @default(uuid())
+  agencyId        String
+  number          String
+  supplierId      String
+  bookingId       String?
+  description     String
+  currency        String
+  amount          Decimal    @db.Decimal(18, 2)
+  fxRate          Decimal    @db.Decimal(18, 8) @default(1)
+  fxRateDate      DateTime?
+  reportingAmount Decimal    @db.Decimal(18, 2)
+  costStatus      CostStatus @default(CONFIRMED)
+  supplierInvoiceNo String?
+  billReceivedAt  DateTime?
+  dueDate         DateTime?
+  amountPaid      Decimal    @db.Decimal(18, 2) @default(0)
+  documentId      String?
+  notes           String?
+  createdById     String?
+  voidedAt        DateTime?
+  voidReason      String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  supplier Supplier          @relation(fields: [supplierId], references: [id])
+  booking  Booking?          @relation(fields: [bookingId], references: [id])
+  payments SupplierPayment[]
+
+  @@unique([agencyId, number])
+  @@index([agencyId, supplierId])
+  @@index([bookingId])
+}
+
+model SupplierPayment {
+  id              String        @id @default(uuid())
+  agencyId        String
+  number          String
+  supplierId      String
+  supplierBillId  String
+  amount          Decimal       @db.Decimal(18, 2)
+  currency        String
+  fxRate          Decimal       @db.Decimal(18, 8) @default(1)
+  reportingAmount Decimal       @db.Decimal(18, 2)
+  method          PaymentMethod
+  reference       String?
+  paidAt          DateTime
+  notes           String?
+  status          RecordStatus  @default(POSTED)
+  idempotencyKey  String?
+  recordedById    String?
+  reversedAt      DateTime?
+  reversedById    String?
+  reversalReason  String?
+  createdAt       DateTime      @default(now())
+
+  supplier Supplier     @relation(fields: [supplierId], references: [id])
+  bill     SupplierBill @relation(fields: [supplierBillId], references: [id])
+
+  @@unique([agencyId, number])
+  @@unique([agencyId, idempotencyKey])
+}
+
+model Expense {
+  id              String        @id @default(uuid())
+  agencyId        String
+  number          String
+  bookingId       String?
+  supplierId      String?
+  category        String
+  description     String
+  currency        String
+  amount          Decimal       @db.Decimal(18, 2)
+  fxRate          Decimal       @db.Decimal(18, 8) @default(1)
+  reportingAmount Decimal       @db.Decimal(18, 2)
+  expenseDate     DateTime
+  method          PaymentMethod?
+  reference       String?
+  receiptDocumentId String?
+  status          RecordStatus  @default(POSTED)
+  recordedById    String?
+  reversedAt      DateTime?
+  reversalReason  String?
+  createdAt       DateTime      @default(now())
+
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@unique([agencyId, number])
+  @@index([agencyId, expenseDate])
+  @@index([bookingId])
+}
+
+/// Append-only double-entry journal underneath the simple finance UI.
+/// Corrections are new reversing entries; UPDATE/DELETE are blocked by trigger.
+model JournalEntry {
+  id           String        @id @default(uuid())
+  agencyId     String
+  entryNo      Int
+  entryDate    DateTime
+  description  String
+  sourceType   String        // INVOICE | PAYMENT | ALLOCATION | CREDIT_NOTE | SUPPLIER_BILL | SUPPLIER_PAYMENT | EXPENSE | REFUND
+  sourceId     String
+  reversalOfId String?       @unique
+  createdById  String?
+  createdAt    DateTime      @default(now())
+
+  lines JournalLine[]
+
+  @@unique([agencyId, entryNo])
+  @@index([agencyId, sourceType, sourceId])
+}
+
+model JournalLine {
+  id              String  @id @default(uuid())
+  journalEntryId  String
+  agencyId        String
+  account         String
+  debit           Decimal @db.Decimal(18, 2) @default(0)  // reporting currency
+  credit          Decimal @db.Decimal(18, 2) @default(0)  // reporting currency
+  currency        String  // original currency
+  originalAmount  Decimal @db.Decimal(18, 2)
+  fxRate          Decimal @db.Decimal(18, 8) @default(1)
+  customerId      String?
+  supplierId      String?
+  bookingId       String?
+
+  entry JournalEntry @relation(fields: [journalEntryId], references: [id])
+
+  @@index([agencyId, account])
+  @@index([bookingId])
+}
+
+// ─────────────────────── Booking intelligence ───────────────────────
+
+/// An identified problem requiring attention (alert / exception).
+model Issue {
+  id                String        @id @default(uuid())
+  agencyId          String
+  fingerprint       String
+  ruleKey           String
+  category          IssueCategory
+  severity          IssueSeverity
+  blocking          Boolean       @default(false)
+  title             String
+  reason            String
+  recommendedAction String
+  actionType        String?       // UI hint for the resolve action
+  bookingId         String?
+  customerId        String?
+  quotationId       String?
+  enquiryId         String?
+  invoiceId         String?
+  assignedToId      String?
+  dueAt             DateTime?
+  impactAmount      Decimal?      @db.Decimal(18, 2) // reporting currency
+  status            IssueStatus   @default(OPEN)
+  snoozedUntil      DateTime?
+  detectedAt        DateTime      @default(now())
+  lastDetectedAt    DateTime      @default(now())
+  resolvedAt        DateTime?
+  resolvedById      String?
+  resolutionNotes   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  agency  Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  booking Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  events  IssueEvent[]
+
+  @@unique([agencyId, fingerprint])
+  @@index([agencyId, status, severity])
+  @@index([bookingId])
+}
+
+model IssueEvent {
+  id        String   @id @default(uuid())
+  issueId   String
+  type      String   // DETECTED | ASSIGNED | STATUS | NOTE | AUTO_RESOLVED | REOPENED | SEVERITY
+  note      String?
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+}
+
+// ───────────────────── Work, documents, communications ─────────────────────
+
+model Task {
+  id              String       @id @default(uuid())
+  agencyId        String
+  title           String
+  description     String?
+  assignedToId    String?
+  createdById     String?
+  priority        TaskPriority @default(MEDIUM)
+  status          TaskStatus   @default(TODO)
+  dueAt           DateTime?
+  completedAt     DateTime?
+  completionNotes String?
+  customerId      String?
+  bookingId       String?
+  enquiryId       String?
+  supplierId      String?
+  issueId         String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, assignedToId, status])
+  @@index([agencyId, dueAt])
+}
+
+model Document {
+  id           String    @id @default(uuid())
+  agencyId     String
+  customerId   String?
+  bookingId    String?
+  category     String    // PASSPORT | VISA | TICKET | ITINERARY | INVOICE | RECEIPT | QUOTATION | HOTEL | INSURANCE | SUPPORTING | OTHER
+  name         String
+  description  String?
+  storageKey   String
+  mimeType     String
+  size         Int
+  checksum     String?
+  expiryDate   DateTime?
+  version      Int       @default(1)
+  replacesId   String?
+  isGenerated  Boolean   @default(false)
+  uploadedById String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+  booking  Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, customerId])
+  @@index([bookingId])
+}
+
+model MessageTemplate {
+  id        String   @id @default(uuid())
+  agencyId  String
+  event     String
+  channel   Channel
+  subject   String?
+  body      String
+  isActive  Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@unique([agencyId, event, channel])
+}
+
+model Communication {
+  id                String        @id @default(uuid())
+  agencyId          String
+  customerId        String?
+  bookingId         String?
+  channel           Channel
+  event             String?       // triggering event, e.g. invoice.issued
+  recipient         String
+  subject           String?
+  body              String
+  templateKey       String?
+  attachmentIds     String[]
+  status            MessageStatus @default(QUEUED)
+  provider          String?
+  providerMessageId String?
+  error             String?
+  attempts          Int           @default(0)
+  sentById          String?
+  queuedAt          DateTime      @default(now())
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([agencyId, customerId])
+  @@index([bookingId])
+}
+
+/// In-app notifications for agency staff.
+model Notification {
+  id        String    @id @default(uuid())
+  agencyId  String
+  userId    String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([agencyId, userId, readAt])
+}
+
+/// Durable background job queue (used when Redis/BullMQ is not configured).
+model Job {
+  id          String    @id @default(uuid())
+  queue       String
+  name        String
+  payload     Json
+  status      JobStatus @default(PENDING)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  runAt       DateTime  @default(now())
+  dedupeKey   String?   @unique
+  lastError   String?
+  lockedAt    DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, runAt])
+}
+
+/// Immutable audit trail. UPDATE/DELETE blocked by trigger.
+model AuditLog {
+  id         String   @id @default(uuid())
+  agencyId   String?
+  actorId    String?
+  actorType  String   @default("USER") // USER | SYSTEM | PLATFORM_ADMIN
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  changes    Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  agency Agency? @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  @@index([agencyId, createdAt])
+  @@index([agencyId, entityType, entityId])
+}

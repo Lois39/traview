@@ -1,0 +1,59 @@
+# Render Blueprint: Traview API + managed PostgreSQL.
+# Render dashboard → New → Blueprint → pick this repo. Fill the "sync: false" values when prompted.
+databases:
+  - name: traview-db
+    plan: free
+    databaseName: traview
+    user: traview
+
+services:
+  - type: web
+    name: traview-api
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm ci --include=dev && npm run build -w apps/api
+    # Migrations run on every start (safe: only pending migrations are applied).
+    startCommand: cd apps/api && npx prisma migrate deploy && node dist/main.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: traview-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: APP_ENCRYPTION_KEY
+        generateValue: true
+      - key: APP_URL
+        sync: false # your Vercel URL, e.g. https://traview.vercel.app
+      - key: TRUST_PROXY
+        value: 2 # browser → Vercel → Render → API
+      - key: QUEUE_DRIVER
+        value: db
+      - key: STORAGE_DRIVER
+        value: s3 # Render's disk is wiped on redeploy — use Cloudflare R2 / S3 for documents
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: EMAIL_DRIVER
+        value: console
+      - key: SMS_DRIVER
+        value: console
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

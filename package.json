@@ -1,0 +1,28 @@
+{
+  "name": "traview",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Traview - multi-tenant travel agency management platform",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node init && node scripts/dev.mjs",
+    "start": "node init && node scripts/dev.mjs",
+    "db:start": "node scripts/dev-db.mjs",
+    "db:migrate": "npm run prisma:migrate -w apps/api",
+    "db:seed": "npm run seed -w apps/api",
+    "dev:api": "node init && npm run start:dev -w apps/api",
+    "dev:web": "node init && npm run dev -w apps/web",
+    "build": "node init && npm run build -w apps/api && npm run build -w apps/web",
+    "test": "npm test -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.10.0-beta.17",
+    "node-fetch": "^3.3.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
